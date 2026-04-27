@@ -56,7 +56,7 @@ export default function App() {
   const [step, setStep] = useState(1);
   const [situation, setSituation] = useState<Situation | null>(null);
   const [recipient, setRecipient] = useState<Recipient | null>(null);
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [selectedTone, setSelectedTone] = useState<Tone>('firm');
   const [showResult, setShowResult] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -72,7 +72,7 @@ export default function App() {
       recipientTitle: lang === 'ko' ? '받는 사람은 누구인가요?' : 'Who is the recipient?',
       copy: lang === 'ko' ? '복사하기' : 'Copy Text',
       copied: lang === 'ko' ? '복사됨!' : 'Copied!',
-      toneSelect: lang === 'ko' ? '톤 선택' : 'Select Tone'
+      toneSelect: lang === 'ko' ? '톤 선택' : 'Tone Preference'
     };
   }, [lang]);
 
@@ -97,8 +97,8 @@ export default function App() {
 
   const currentResult = useMemo(() => {
     if (!situation || !recipient) return null;
-    return TEMPLATES[lang][situation][recipient];
-  }, [lang, situation, recipient]);
+    return TEMPLATES[lang][situation][recipient][selectedTone];
+  }, [lang, situation, recipient, selectedTone]);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -242,18 +242,21 @@ export default function App() {
             ) : (
               <motion.div 
                 key="result-view"
-                initial={{ opacity: 0, rotateY: 180, scale: 0.8 }}
+                initial={{ opacity: 0, rotateY: 90, scale: 0.8 }}
                 animate={{ opacity: 1, rotateY: 0, scale: 1 }}
-                className="w-full [perspective:1000px]"
+                className="w-full"
               >
                 <div className="mb-8 flex justify-center">
-                  <div className="bg-white/5 p-1 rounded-full border border-white/10 backdrop-blur-md flex">
+                  <div className="bg-white/5 p-1.5 rounded-full border border-white/10 backdrop-blur-md flex gap-1">
                     {(['firm', 'soft', 'indirect'] as Tone[]).map((tValue) => (
                       <button
                         key={tValue}
-                        onClick={() => setIsFlipped(fValue => !fValue)}
-                        className="px-6 py-2 rounded-full text-xs font-semibold tracking-wider transition-all"
-                        style={{ backgroundColor: tValue === (isFlipped ? 'soft' : 'firm') ? 'white' : 'transparent', color: tValue === (isFlipped ? 'soft' : 'firm') ? 'black' : 'white' }}
+                        onClick={() => setSelectedTone(tValue)}
+                        className={`px-6 py-2.5 rounded-full text-xs font-semibold tracking-wider transition-all duration-300 ${
+                          selectedTone === tValue 
+                            ? "bg-white text-black shadow-lg" 
+                            : "text-white/50 hover:text-white"
+                        }`}
                       >
                         {TONE_LABELS[tValue][lang]}
                       </button>
@@ -261,42 +264,33 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="relative h-[480px] w-full [perspective:1000px]">
-                  <motion.div 
-                    className="relative w-full h-full [transform-style:preserve-3d]"
-                    style={{ transition: 'transform 0.7s cubic-bezier(0.4, 0, 0.2, 1)' }}
-                    animate={{ rotateY: isFlipped ? 180 : 0 }}
-                  >
-                    {/* Front: Firm/Tone 1 */}
-                    <div 
-                      className="absolute inset-0 w-full h-full [backface-visibility:hidden]"
+                <div className="relative h-[520px] w-full">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={selectedTone}
+                      initial={{ opacity: 0, y: 20, rotateX: -10 }}
+                      animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                      exit={{ opacity: 0, y: -20, rotateX: 10 }}
+                      transition={{ duration: 0.4, ease: "easeOut" }}
+                      className="h-full w-full"
                     >
                       <ResultCard 
-                        tone="firm"
+                        tone={selectedTone}
                         lang={lang}
-                        template={currentResult?.firm}
+                        template={currentResult}
                         onCopy={copyToClipboard}
                         copied={copied}
-                        onReset={() => { setShowResult(false); setStep(1); setSituation(null); setRecipient(null); setIsFlipped(false); }}
+                        onReset={() => { 
+                          setShowResult(false); 
+                          setStep(1); 
+                          setSituation(null); 
+                          setRecipient(null); 
+                          setSelectedTone('firm'); 
+                        }}
                         resetLabel={t.reset}
                       />
-                    </div>
-
-                    {/* Back: Soft/Tone 2 */}
-                    <div 
-                      className="absolute inset-0 w-full h-full [backface-visibility:hidden] [transform:rotateY(180deg)]"
-                    >
-                      <ResultCard 
-                        tone="soft"
-                        lang={lang}
-                        template={currentResult?.soft}
-                        onCopy={copyToClipboard}
-                        copied={copied}
-                        onReset={() => { setShowResult(false); setStep(1); setSituation(null); setRecipient(null); setIsFlipped(false); }}
-                        resetLabel={t.reset}
-                      />
-                    </div>
-                  </motion.div>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               </motion.div>
             )}
